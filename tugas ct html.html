@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Visualisasi Kombinasi Tiling 2xN</title>
+    <style>
+        .container { font-family: sans-serif; padding: 20px; }
+        .input-section { margin-bottom: 20px; }
+        input[type="number"] { padding: 8px; width: 60px; }
+        button { padding: 8px 15px; background-color: #007BFF; color: white; border: none; cursor: pointer; }
+        button:hover { background-color: #0056b3; }
+        #results { margin-top: 20px; }
+        /* Menggunakan CSS Grid untuk tata letak visualisasi */
+        .tiling-grid-container {
+            display: grid;
+            /* Ukuran sel keramik (40px) */
+            grid-template-columns: repeat(var(--n-value), 40px);
+            grid-template-rows: repeat(2, 40px);
+            border: 2px solid black;
+            margin-bottom: 15px;
+            width: fit-content;
+        }
+        .tile {
+            border: 1px solid white;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+        }
+        /* Kelas warna untuk membedakan ubin */
+        .color-V { background-color: #FFCCCC; } /* Ubin vertikal */
+        .color-H { background-color: #CCE5FF; } /* Ubin horizontal */
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Problem Tiling 2xN</h2>
+    <div class="input-section">
+        <label for="nInput">Masukkan nilai N (panjang lantai 2xN):</label>
+        <input type="number" id="nInput" min="1" max="10" value="4">
+        <button onclick="generateTilings()">Generate</button>
+    </div>
+    <div id="results">
+        <p>Jumlah kemungkinan kombinasi: <strong id="countOutput">0</strong></p>
+        <div id="visualizationArea"></div>
+    </div>
+</div>
+
+<script>
+    // Fungsi untuk menghitung jumlah kombinasi (Fibonacci sequence)
+    function countTilings(n) {
+        if (n <= 0) return 0;
+        if (n === 1) return 1;
+        if (n === 2) return 2;
+        let a = 1, b = 2, c;
+        for (let i = 3; i <= n; i++) {
+            c = a + b;
+            a = b;
+            b = c;
+        }
+        return b;
+    }
+
+    // Fungsi rekursif untuk menghasilkan semua pola tiling
+    function generateTilingsRecursive(remainingWidth, currentSequence, allTilings) {
+        if (remainingWidth === 0) {
+            allTilings.push(currentSequence.slice()); // Simpan salinan kombinasi yang valid
+            return;
+        }
+        if (remainingWidth < 0) {
+            return;
+        }
+
+        // Opsi 1: Tempatkan satu ubin vertikal (membutuhkan lebar 1)
+        generateTilingsRecursive(remainingWidth - 1, currentSequence.concat('V'), allTilings);
+
+        // Opsi 2: Tempatkan dua ubin horizontal (membutuhkan lebar 2)
+        if (remainingWidth >= 2) {
+            // Kita menyimpan 2 entri 'H' untuk satu pasang ubin horizontal (baris atas & bawah)
+            generateTilingsRecursive(remainingWidth - 2, currentSequence.concat('H', 'H'), allTilings);
+        }
+    }
+
+    // Fungsi utama yang dipanggil saat tombol diklik
+    function generateTilings() {
+        const n = parseInt(document.getElementById('nInput').value);
+        if (isNaN(n) || n < 1 || n > 10) {
+            alert("Harap masukkan nilai N yang valid (bilangan bulat positif, maks 10).");
+            return;
+        }
+
+        const count = countTilings(n);
+        document.getElementById('countOutput').textContent = count;
+
+        const visualizationArea = document.getElementById('visualizationArea');
+        visualizationArea.innerHTML = '';
+        document.documentElement.style.setProperty('--n-value', n);
+
+        const allTilingsSequences = [];
+        // Memulai proses rekursif: lebar penuh N, urutan kosong, simpan di allTilingsSequences
+        generateTilingsRecursive(n, [], allTilingsSequences);
+
+        // Render hasil visualisasi
+        allTilingsSequences.forEach((tilingSequence, index) => {
+            const title = document.createElement('p');
+            title.textContent = Kombinasi ${index + 1}:;
+            visualizationArea.appendChild(title);
+
+            const gridContainer = document.createElement('div');
+            gridContainer.className = 'tiling-grid-container';
+
+            // Gunakan array 2D untuk memetakan visualisasi dengan benar
+            let gridMap = Array(2).fill(0).map(() => Array(n).fill(null));
+            let currentCol = 0;
+
+            tilingSequence.forEach(tileType => {
+                if (tileType === 'V') {
+                    gridMap[0][currentCol] = 'V';
+                    gridMap[1][currentCol] = 'V';
+                    currentCol++;
+                } else if (tileType === 'H') {
+                    // Ini adalah entri pertama dari pasangan 'H'
+                    gridMap[0][currentCol] = 'H';
+                    gridMap[0][currentCol + 1] = 'H';
+                    gridMap[1][currentCol] = 'H';
+                    gridMap[1][currentCol + 1] = 'H';
+                    currentCol += 2;
+                }
+            });
+
+            // Render grid ke DOM
+            for (let r = 0; r < 2; r++) {
+                for (let c = 0; c < n; c++) {
+                    const tileType = gridMap[r][c];
+                    if (tileType) {
+                        const cell = document.createElement('div');
+                        cell.className = tile color-${tileType};
+                        // Atur span kolom hanya untuk ubin horizontal (entri pertama)
+                        if (tileType === 'H' && gridMap[r][c - 1] !== 'H') {
+                           cell.style.gridColumn = 'span 2';
+                        }
+                        if (tileType === 'V' && gridMap[r-1] && gridMap[r-1][c] === 'V') {
+                           // Lewati sel kedua ubin vertikal karena sudah diisi oleh sel pertama
+                           continue;
+                        }
+                        cell.textContent = tileType;
+                        gridContainer.appendChild(cell);
+                    }
+                }
+            }
+
+            visualizationArea.appendChild(gridContainer);
+        });
+    }
+
+    // Generate for default N=4 on load
+    document.addEventListener('DOMContentLoaded', () => {
+        generateTilings();
+    });
+</script>
+
+</body>
+</html>
